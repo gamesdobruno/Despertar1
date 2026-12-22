@@ -46,7 +46,7 @@ public class Armas {
 
 	private static void dar(ServerPlayer p, int tier, int tipo) {
 		ItemStack arma = new ItemStack(ITENS.get(tier * TIPOS.length + tipo));
-		if (!p.getInventory().add(arma)) p.drop(arma, false);
+		if (!p.getInventory().add(arma)) p.drop(arma, false, net.minecraft.util.Prediction.SERVER_ONLY);
 		aviso(p, "§e[Sistema] Recebeste: " + NOMES[tipo] + " de tier " + TIERS[tier] + "!");
 	}
 
