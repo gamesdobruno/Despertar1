@@ -1,0 +1,16 @@
+{
+  "key.category.despertar.poderes": "Despertar do Caçador",
+  "key.despertar.menu": "Abrir o Sistema",
+  "key.despertar.magia1": "Passo Sombrio",
+  "key.despertar.magia2": "Chama da Alma",
+  "key.despertar.magia3": "Bênção Vital",
+  "key.despertar.magia4": "Julgamento Astral",
+  "entity.despertar.goblin": "Goblin das Sombras",
+  "entity.despertar.sombra_goblin": "Sombra: Goblin das Sombras",
+  "entity.despertar.cavaleiro": "Cavaleiro Amaldiçoado",
+  "entity.despertar.sombra_cavaleiro": "Sombra: Cavaleiro Amaldiçoado",
+  "entity.despertar.demonio": "Demónio Carmesim",
+  "entity.despertar.sombra_demonio": "Sombra: Demónio Carmesim",
+  "entity.despertar.rei_do_inferno": "Rei do Inferno",
+  "entity.despertar.sombra_rei_do_inferno": "Sombra: Rei do Inferno"
+}

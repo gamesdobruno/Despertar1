@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "despertar",
+  "version": "${version}",
+  "name": "Despertar do Caçador",
+  "description": "RPG com ranks, poderes e o menu do Sistema.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["despertar.Despertar"],
+    "client": ["despertar.client.DespertarClient"]
+  },
+  "depends": { "fabricloader": ">=0.20.1", "minecraft": "~26.4", "java": ">=25", "fabric-api": "*" }
+}
