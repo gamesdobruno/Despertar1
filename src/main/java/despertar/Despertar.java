@@ -21,11 +21,14 @@ public class Despertar implements ModInitializer {
 	public void onInitialize() {
 		Dados.init();
 		Entidades.init();
+		Armas.init();
 		ServerLivingEntityEvents.AFTER_DEATH.register(Invocacoes::morte);
 		PayloadTypeRegistry.serverboundPlay().register(AcaoPayload.TYPE, AcaoPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(AcaoPayload.TYPE, (payload, context) -> {
 			int a = payload.acao();
 			if (a == 0) Provacao.iniciar(context.player());
+			else if (a == 30) Armas.girar(context.player());
+			else if (a >= 31) Armas.receber(context.player(), a - 31);
 			else if (a >= 20) Invocacoes.alternar(context.player(), a - 20);
 			else if (a >= 10) Invocacoes.cacar(context.player(), a - 10);
 			else Magias.lancar(context.player(), a - 1);

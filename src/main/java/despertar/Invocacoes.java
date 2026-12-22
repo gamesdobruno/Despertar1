@@ -94,9 +94,14 @@ public class Invocacoes {
 			s.dono().setAttached(Dados.ATIVA, -1);
 			return;
 		}
-		if (p == null || Dados.rank(p) < 0 || !(vitima instanceof Enemy)) return;
+		if (p == null || !(vitima instanceof Enemy)) return;
+		Dados.somar(p, Dados.ABATES, 1);
+		Dados.somar(p, Dados.CRISTAIS, 1);
+		if (Dados.rank(p) < 0) return;
 
 		if (vitima instanceof Vilao v) {
+			Dados.somar(p, Dados.VITORIAS.get(v.chefe.ordinal()), 1);
+			Dados.somar(p, Dados.CRISTAIS, 20 * (v.chefe.ordinal() + 1));
 			int xp = Dados.xpSombra(p, v.chefe);
 			if (xp < 0) {
 				darXp(p, v.chefe, 0);

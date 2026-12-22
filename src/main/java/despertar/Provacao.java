@@ -8,10 +8,14 @@ import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -24,6 +28,8 @@ import net.minecraft.world.item.Items;
 /** Missão de rank: 9 ondas. Cada onda vencida vale um rank, de E a SSS+. */
 public class Provacao {
 	private static final int TEMPO_POR_ONDA = 20 * 90;
+	/** Distância do centro a cada parede (quadrado de 24 x 24). */
+	private static final int RAIO = 12;
 	private static final Map<UUID, Estado> ATIVAS = new HashMap<>();
 
 	private static class Estado {
@@ -47,6 +53,8 @@ public class Provacao {
 		e.level = level;
 		e.centro = p.blockPosition();
 		ATIVAS.put(p.getUUID(), e);
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 2.0F, 0.6F);
+		desenharArena(e);
 		aviso(p, "§b§l[Sistema] A provação começou. Sobrevive e sobe de rank!");
 		novaOnda(e);
 	}
@@ -92,17 +100,21 @@ public class Provacao {
 			ServerPlayer p = e.jogador;
 			String fim = null;
 			if (!p.isAlive()) fim = "Caíste em combate.";
-			else if (p.level() != e.level || !p.blockPosition().closerThan(e.centro, 48)) fim = "Saíste da arena.";
+			else if (p.level() != e.level) fim = "Saíste desta dimensão.";
 			else if (p.getHealth() <= 6.0F) fim = "Vida crítica: provação interrompida.";
 			else if (--e.tempo <= 0) fim = "O tempo acabou.";
 
 			if (fim == null) {
-				int antes = e.mobs.size();
+				prender(e, p);
+				for (Mob m : e.mobs) {
+					if (m.isAlive()) prender(e, m);
+				}
+				if (e.tempo % 6 == 0) desenharArena(e);
+
 				e.mobs.removeIf(m -> !m.isAlive());
-				int mortos = antes - e.mobs.size();
-				if (mortos > 0) p.setAttached(Dados.ABATES, p.getAttachedOrElse(Dados.ABATES, 0) + mortos);
 				if (!e.mobs.isEmpty()) continue;
 				premiar(e);
+				Dados.somar(p, Dados.CRISTAIS, 10);
 				if (e.onda < 9) {
 					novaOnda(e);
 					continue;
@@ -111,6 +123,45 @@ public class Provacao {
 			}
 			terminar(e, fim);
 			it.remove();
+		}
+	}
+
+	/** Quem tocar na parede é empurrado de volta para dentro. */
+	private static void prender(Estado e, Entity quem) {
+		double cx = e.centro.getX() + 0.5, cz = e.centro.getZ() + 0.5;
+		double limite = RAIO - 0.6;
+		double x = Math.max(cx - limite, Math.min(cx + limite, quem.getX()));
+		double z = Math.max(cz - limite, Math.min(cz + limite, quem.getZ()));
+		if (x == quem.getX() && z == quem.getZ()) return;
+		// sobe até haver espaço, para não ficar preso dentro de blocos
+		double y = quem.getY();
+		for (int i = 0; i < 8; i++) {
+			if (e.level.noCollision(quem, quem.getBoundingBox().move(x - quem.getX(), y - quem.getY(), z - quem.getZ()))) break;
+			y += 1;
+		}
+		e.level.sendParticles(ParticleTypes.ELECTRIC_SPARK, quem.getX(), quem.getY() + 1, quem.getZ(), 25, 0.3, 0.6, 0.3, 0.2);
+		quem.teleportTo(x, y, z);
+	}
+
+	private static void desenharArena(Estado e) {
+		double cx = e.centro.getX() + 0.5, cz = e.centro.getZ() + 0.5, base = e.centro.getY();
+		long fase = e.level.getGameTime() / 6;
+		for (int i = -RAIO; i < RAIO; i++) {
+			double[][] pontos = {{cx + i, cz - RAIO}, {cx + RAIO, cz + i}, {cx - i, cz + RAIO}, {cx - RAIO, cz - i}};
+			for (double[] p : pontos) {
+				// linhas brilhantes no chão e no topo
+				e.level.sendParticles(ParticleTypes.END_ROD, p[0], base + 0.2, p[1], 1, 0, 0, 0, 0);
+				e.level.sendParticles(ParticleTypes.END_ROD, p[0], base + 5, p[1], 1, 0, 0, 0, 0);
+				// mana a subir pela parede em onda
+				double altura = base + 0.5 + Math.floorMod(fase + i, 9) * 0.5;
+				e.level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p[0], altura, p[1], 2, 0.25, 0.8, 0.25, 0.005);
+			}
+		}
+		// pilares nos quatro cantos
+		for (int dx : new int[] {-RAIO, RAIO}) {
+			for (int dz : new int[] {-RAIO, RAIO}) {
+				e.level.sendParticles(ParticleTypes.REVERSE_PORTAL, cx + dx, base + 3, cz + dz, 30, 0.15, 2.0, 0.15, 0.02);
+			}
 		}
 	}
 

@@ -30,6 +30,21 @@ public class Dados {
 		return p.getAttachedOrElse(SOMBRA_XP.get(c.ordinal()), -1);
 	}
 
+	public static final AttachmentType<Integer> CRISTAIS = guardado("cristais");
+	public static final AttachmentType<Integer> RECEBIDAS = guardado("armas_recebidas");
+	public static final AttachmentType<Integer> ULTIMA_ARMA = temporario("ultima_arma");
+	public static final AttachmentType<Integer> GIROS = temporario("giros");
+	public static final List<AttachmentType<Integer>> VITORIAS =
+			Arrays.stream(Chefe.values()).map(c -> guardado("vitorias_" + c.id)).toList();
+
+	public static int valor(Player p, AttachmentType<Integer> tipo) {
+		return p.getAttachedOrElse(tipo, 0);
+	}
+
+	public static void somar(Player p, AttachmentType<Integer> tipo, int quanto) {
+		p.setAttached(tipo, valor(p, tipo) + quanto);
+	}
+
 	private static AttachmentType<Integer> guardado(String nome) {
 		return AttachmentRegistry.create(Despertar.id(nome), b -> b
 				.persistent(Codec.INT)
