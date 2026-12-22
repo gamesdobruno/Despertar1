@@ -12,16 +12,20 @@ import net.minecraft.util.Util;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import despertar.AcaoPayload;
+import despertar.Armas;
+import despertar.MissaoArma;
 import despertar.Chefe;
 import despertar.Dados;
 import despertar.Magia;
 
 public class SistemaScreen extends Screen {
-	private static final String[] ABAS = {"STATUS", "MAGIAS", "MISSÕES", "CAÇADA", "INVOCAR"};
+	private static final String[] ABAS = {"STATUS", "MAGIAS", "MISSÕES", "CAÇADA", "INVOCAR", "ARMAS"};
 	private static int aba = 0;
 	private final long aberto = Util.getMillis();
 	private int px, py, pw, ph;
 	private String estado;
+	private int girosVistos = -1;
+	private long inicioGiro = -10000;
 
 	public SistemaScreen() {
 		super(Component.literal("Sistema"));
@@ -46,6 +50,8 @@ public class SistemaScreen extends Screen {
 		LocalPlayer p = minecraft.player;
 		StringBuilder s = new StringBuilder().append(Dados.rank(p)).append(',').append(p.getAttachedOrElse(Dados.ATIVA, -1));
 		for (Chefe c : Chefe.values()) s.append(Dados.xpSombra(p, c) >= 0 ? '1' : '0');
+		s.append(',').append(Dados.valor(p, Dados.RECEBIDAS));
+		for (MissaoArma m : MissaoArma.values()) s.append(m.completa(p) ? '1' : '0');
 		return s.toString();
 	}
 
@@ -72,7 +78,8 @@ public class SistemaScreen extends Screen {
 				rebuildWidgets();
 			}));
 		}
-		if (aba >= 3) botoesChefes(p, rank);
+		if (aba == 3 || aba == 4) botoesChefes(p, rank);
+		if (aba == 5) botoesArmas(p);
 		if (aba == 2 && !emProva && rank < 8) {
 			addRenderableWidget(new BotaoNeon(px + pw - 162, py + ph - 30, 150, 20, "REPETIR PROVAÇÃO", false, this::provar));
 		}
@@ -95,6 +102,54 @@ public class SistemaScreen extends Screen {
 		}
 	}
 
+	private void botoesArmas(LocalPlayer p) {
+		addRenderableWidget(new BotaoNeon(px + pw - 110, py + 68, 90, 20, "GIRAR (" + Armas.CUSTO_GIRO + ")", false,
+				() -> ClientPlayNetworking.send(new AcaoPayload(30))));
+		for (MissaoArma m : MissaoArma.values()) {
+			if (!m.completa(p)) continue;
+			boolean ja = (Dados.valor(p, Dados.RECEBIDAS) & (1 << m.ordinal())) != 0;
+			addRenderableWidget(new BotaoNeon(px + pw - 100, py + 111 + m.ordinal() * 32, 80, 20,
+					ja ? "REPOR (" + Armas.CUSTO_RECUPERAR + ")" : "RECEBER", false,
+					() -> ClientPlayNetworking.send(new AcaoPayload(31 + m.ordinal()))));
+		}
+	}
+
+	private void armas(GuiGraphicsExtractor g, LocalPlayer p) {
+		int giros = Dados.valor(p, Dados.GIROS);
+		if (girosVistos >= 0 && giros > girosVistos) inicioGiro = Util.getMillis();
+		girosVistos = giros;
+
+		texto(g, "ROLETA  •  Cristais: " + Dados.valor(p, Dados.CRISTAIS), px + 18, py + 50, 0xFFFFE27A);
+		long passou = Util.getMillis() - inicioGiro;
+		boolean aGirar = passou < 2000;
+		// a roleta abranda até parar
+		double volta = aGirar ? 30 * (1 - Math.pow(1 - passou / 2000.0, 3)) : 0;
+		int ultima = p.getAttachedOrElse(Dados.ULTIMA_ARMA, -1);
+		int centro = ultima < 0 ? 0 : ultima / 3;
+		int desvio = aGirar ? 30 - (int) volta : 0;
+		for (int k = -2; k <= 2; k++) {
+			int tier = Math.floorMod(centro + k - desvio, 5);
+			int x = px + 18 + (k + 2) * 30;
+			g.fill(x, py + 64, x + 27, py + 92, k == 0 ? 0xFF15588A : 0xFF101B2C);
+			g.outline(x, py + 64, 27, 28, k == 0 ? 0xFFFFE27A : 0xFF34445A);
+			grande(g, Armas.TIERS[tier], x + 14, py + 71, 2.0F, corDoRank(tier));
+		}
+		String resultado = aGirar ? "A girar..." : ultima < 0 ? "Tiers E a A. Ganha cristais a derrotar inimigos."
+				: "Saiu: " + Armas.NOMES[ultima % 3] + " " + Armas.TIERS[ultima / 3];
+		texto(g, resultado, px + 18, py + 96, 0xFFCDEBFF);
+
+		for (MissaoArma m : MissaoArma.values()) {
+			int y = py + 108 + m.ordinal() * 32;
+			g.fillGradient(px + 12, y, px + pw - 12, y + 28, 0xE0123A62, 0xE0081222);
+			g.outline(px + 12, y, pw - 24, 28, m.completa(p) ? 0xFFFFE27A : 0xFF45505E);
+			texto(g, Armas.NOMES[m.tipo] + " " + Armas.TIERS[m.tier], px + 18, y + 4, corDoRank(m.tier));
+			int a = Math.min(m.abates, Dados.valor(p, Dados.ABATES));
+			int v = Math.min(m.vitorias, Dados.valor(p, Dados.VITORIAS.get(m.chefe.ordinal())));
+			String chefe = m.chefe == Chefe.REI ? "Rei" : "Demónio";
+			texto(g, "Inimigos " + a + "/" + m.abates + "  " + chefe + " " + v + "/" + m.vitorias, px + 18, y + 16, 0xFF8FB8D0);
+		}
+	}
+
 	private void provar() {
 		ClientPlayNetworking.send(new AcaoPayload(0));
 		onClose();
@@ -112,6 +167,7 @@ public class SistemaScreen extends Screen {
 		else if (aba == 0) status(g, p, rank, t);
 		else if (aba == 1) magias(g, rank);
 		else if (aba == 2) missoes(g, p, rank);
+		else if (aba == 5) armas(g, p);
 		else chefes(g, p, rank);
 		super.extractRenderState(g);
 	}
@@ -168,7 +224,7 @@ public class SistemaScreen extends Screen {
 		barra(g, "Vida", p.getHealth(), p.getMaxHealth(), x, py + 86, w, 0xFFE8455F);
 		barra(g, "Mana", Dados.mana(p), Dados.manaMax(p), x, py + 110, w, 0xFF3FA8FF);
 		texto(g, "Poder mágico: x" + String.format("%.2f", Dados.poder(p)), x, py + 140, 0xFFCDEBFF);
-		texto(g, "Sombras derrotadas: " + p.getAttachedOrElse(Dados.ABATES, 0), x, py + 154, 0xFFCDEBFF);
+		texto(g, "Inimigos derrotados: " + p.getAttachedOrElse(Dados.ABATES, 0), x, py + 154, 0xFFCDEBFF);
 		texto(g, "Armadura: " + p.getArmorValue(), x, py + 168, 0xFFCDEBFF);
 	}
 
